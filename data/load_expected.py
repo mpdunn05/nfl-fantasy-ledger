@@ -10,6 +10,7 @@ Rows for players not in nfl_players are skipped (foreign key).
 """
 import csv
 import getpass
+import os
 import sys
 
 DB_NAME = "awrobel"
@@ -92,7 +93,7 @@ def main():
 
     import pymysql
     conn = pymysql.connect(host=DB_HOST, user=DB_USER,
-                           password=getpass.getpass("MySQL password: "),
+                           password=os.environ.get("DB_PASSWORD") or getpass.getpass("MySQL password: "),
                            database=DB_NAME, charset="utf8mb4", autocommit=False)
     cur = conn.cursor()
     cur.execute("SELECT player_id FROM nfl_players")
@@ -100,8 +101,13 @@ def main():
     keep = [r for r in rows if r[0] in known]
     print("Skipping {:,} rows for players not in nfl_players".format(len(rows) - len(keep)))
 
-    sql = "INSERT IGNORE INTO player_week_expected ({}) VALUES ({})".format(
-        ", ".join(COLS), ", ".join(["%s"] * len(COLS)))
+    # "Upsert": insert new rows; rows that already exist are updated, so revised expected
+    # points replace the old ones. The finished SQL looks like:
+    #   INSERT INTO player_week_expected (player_id, season, ...) VALUES (%s, %s, ...)
+    #   ON DUPLICATE KEY UPDATE player_id=VALUES(player_id), season=VALUES(season), ...
+    sql = "INSERT INTO player_week_expected ({}) VALUES ({}) ON DUPLICATE KEY UPDATE {}".format(
+        ", ".join(COLS), ", ".join(["%s"] * len(COLS)),
+        ", ".join("{0}=VALUES({0})".format(c) for c in COLS))
     for i in range(0, len(keep), 1000):
         cur.executemany(sql, keep[i:i + 1000])
     conn.commit()

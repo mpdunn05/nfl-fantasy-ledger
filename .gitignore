@@ -14,7 +14,7 @@ nohup.out
 .DS_Store
 
 # Large generated data (regenerate with data/export_nfl.py)
-data/*.csv
+data/**/*.csv
 
 # Teammates' scratch / private files
 app_backup.py

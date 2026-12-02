@@ -66,15 +66,20 @@ def main():
     conn = pymysql.connect(host=DB_HOST, user=DB_USER, password=password,
                            database=DB_NAME, charset="utf8mb4", autocommit=False)
     cur = conn.cursor()
+    # Replace the whole table with the fresh list
     cur.execute("DELETE FROM player_id_map")
-    sql = """INSERT INTO player_id_map (gsis_id, espn_id, yahoo_id, sleeper_id, name, position)
-             VALUES (%s, %s, %s, %s, %s, %s)"""
+    sql = """
+        INSERT INTO player_id_map (gsis_id, espn_id, yahoo_id, sleeper_id, name, position)
+        VALUES (%s, %s, %s, %s, %s, %s)"""
     for i in range(0, len(rows), 1000):
         cur.executemany(sql, rows[i:i + 1000])
     conn.commit()
 
-    cur.execute("""SELECT COUNT(*), SUM(p.player_id IS NOT NULL)
-                   FROM player_id_map m LEFT JOIN nfl_players p ON p.player_id = m.gsis_id""")
+    # How many ids are mapped, and how many of those players we have in nfl_players
+    cur.execute("""
+        SELECT COUNT(*), SUM(players.player_id IS NOT NULL)
+        FROM player_id_map AS map
+        LEFT JOIN nfl_players AS players ON players.player_id = map.gsis_id""")
     total, in_db = cur.fetchone()
     print("player_id_map now has {:,} rows ({:,} match a player in nfl_players)".format(total, int(in_db or 0)))
     cur.close()

@@ -1,32 +1,121 @@
 {% extends "nfl_base.html" %}
-{% block title %}Import from ESPN · NFL Fantasy{% endblock %}
+{% set label = platforms[platform].label %}
+{% block title %}Import from {{ label }} · NFL Fantasy{% endblock %}
 {% block nav_account %}on{% endblock %}
 {% block content %}
+<style>
+  .tabs { display:inline-flex; gap:4px; padding:4px; background:var(--surface-2); border:1px solid var(--line);
+          border-radius:999px; margin-bottom:18px; }
+  .tabs a { padding:8px 18px; border-radius:999px; font-weight:700; font-size:14px; color:var(--muted); text-decoration:none; }
+  .tabs a:hover { color:var(--text); }
+  .tabs a.on { background:var(--accent); color:var(--accent-ink); }
+  .help { font-size:14px; line-height:1.5; }
+  .leaguelist form { margin:0; }
+  .leaguelist button { width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center;
+                       background:var(--surface-2); color:var(--text); border:1px solid var(--line); border-radius:12px;
+                       padding:12px 16px; margin-bottom:8px; font-weight:600; }
+  .leaguelist button:hover { border-color:var(--accent); background:var(--surface-2); }
+  .muted { color:var(--muted); }
+  .yearhead { font-size:12px; font-weight:800; letter-spacing:.6px; color:var(--muted); margin:14px 0 8px; }
+  .yearhead:first-of-type { margin-top:0; }
+</style>
+
 <p><a class="link" href="{{ url_for('account') }}">← My Account</a></p>
-<h1>Import a team from ESPN</h1>
-<p class="sub">Paste your league link and pick your team. We'll copy your roster in. Run it again anytime to update it.</p>
+<h1>Import a team</h1>
+<p class="sub">Pick your platform, find your league and choose your team. We'll copy your roster, draft, record and week-by-week scores in.
+  Run it again anytime to update it.</p>
+
+<div class="tabs">
+  {% for key, p in platforms.items() %}
+  <a class="{{ 'on' if key == platform }}" href="{{ url_for('import_league', platform=key) }}">{{ p.label }}</a>
+  {% endfor %}
+</div>
 
 <div class="card">
-  <h2>1. Paste your league link</h2>
-  <form method="post" action="{{ url_for('import_espn') }}">
-    <div class="inline-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">
+  {% if platform == 'sleeper' %}
+  <h2>1. Find your Sleeper league</h2>
+  <form method="post" action="{{ url_for('import_league') }}">
+    <input type="hidden" name="platform" value="sleeper">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">
+      <label style="flex:1;min-width:280px">League link, league ID, or your Sleeper username
+        <input name="link" value="{{ link }}" required
+               placeholder="https://sleeper.com/leagues/1048338213461676032   or   yourusername">
+      </label>
+      <label>Season
+        <select name="season" style="min-width:140px">
+          <option value="">All seasons</option>
+          {% for y in season_choices.sleeper %}<option value="{{ y }}" {% if season == y %}selected{% endif %}>{{ y }}</option>{% endfor %}
+        </select>
+      </label>
+      <button type="submit">Find</button>
+    </div>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">
+      On sleeper.com, open your league and copy the address, or just type your Sleeper username to see your leagues
+      from every season (or pick one season). Sleeper leagues don't need any passwords or cookies.</p>
+  </form>
+  {% elif platform == 'yahoo' %}
+  {% if not yahoo_ready %}
+  <h2>Yahoo import isn't set up yet</h2>
+  <p class="muted" style="margin:0">The server needs its Yahoo app keys (YAHOO_CLIENT_ID, YAHOO_CLIENT_SECRET and
+    YAHOO_REDIRECT_URI in .env) before anyone can connect.</p>
+  {% elif yahoo_connected %}
+  <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
+    <h2 style="margin:0">1. Yahoo connected ✓</h2>
+    <form method="post" action="{{ url_for('yahoo_disconnect') }}" style="margin:0">
+      <button type="submit" class="ghost">Disconnect Yahoo</button>
+    </form>
+  </div>
+  <p class="muted" style="margin:10px 0 0;font-size:13px">We can read the Yahoo leagues you're in (read-only; we can't change
+    anything on Yahoo). Your sign-in is saved so you can re-import anytime; Disconnect deletes it.</p>
+  {% else %}
+  <h2>1. Connect your Yahoo account</h2>
+  <ol class="help" style="margin:0 0 12px;padding-left:20px">
+    <li><a class="link" href="{{ url_for('yahoo_connect') }}" target="_blank" rel="noopener"><strong>Click here to sign in with Yahoo</strong></a>
+      (opens a new tab) and click <em>Agree</em>.</li>
+    <li>Yahoo then sends you to a page that <strong>won't load</strong> ("This site can't be reached"). That's expected.</li>
+    <li>Copy the whole address from that tab's address bar (it starts with <code>https://localhost:8080/?code=</code>)
+      and paste it here within a few minutes.</li>
+  </ol>
+  <form method="post" action="{{ url_for('yahoo_code') }}">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">
+      <label style="flex:1;min-width:280px">Address from the Yahoo tab
+        <input name="code" required autocomplete="off" placeholder="https://localhost:8080/?code=...&state=...">
+      </label>
+      <button type="submit">Connect</button>
+    </div>
+  </form>
+  <p class="muted" style="margin:10px 0 0;font-size:13px">Why the extra step? Yahoo only sends sign-ins back to secure
+    (https) sites, and this class server runs on plain http, so you carry the one-time code over yourself.</p>
+  {% endif %}
+  {% else %}
+  <h2>1. Paste your ESPN league link</h2>
+  <form method="post" action="{{ url_for('import_league') }}">
+    <input type="hidden" name="platform" value="espn">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">
       <label style="flex:1;min-width:280px">ESPN league link
         <input name="link" value="{{ link }}" required
                placeholder="https://fantasy.espn.com/football/league?leagueId=123456&seasonId=2025">
       </label>
-      <label>Season <small>(optional)</small>
-        <input name="season" value="{{ season or '' }}" inputmode="numeric" pattern="[0-9]{4}"
-               placeholder="from link" style="min-width:0;width:110px">
+      <label>Season
+        <select name="season" style="min-width:140px">
+          <option value="">From link</option>
+          {% for y in season_choices.espn %}<option value="{{ y }}" {% if season == y %}selected{% endif %}>{{ y }}</option>{% endfor %}
+        </select>
       </label>
       <button type="submit">Find league</button>
     </div>
-    <p class="sub" style="margin:10px 0 0;font-size:13px">
+    <p class="muted" style="margin:10px 0 0;font-size:13px">
       On ESPN, open your league (or your team page) and copy the address from your browser's address bar.
+      To import a past season, pick it under Season (ESPN keeps the same league link every year).
     </p>
 
     <details style="margin-top:14px" {% if espn_s2 or swid %}open{% endif %}>
       <summary style="cursor:pointer;font-size:14px"><strong>Private league?</strong> Most ESPN leagues are.</summary>
-      <div style="font-size:14px;line-height:1.5;margin-top:10px">
+      {% if has_saved_espn %}
+      <p class="help" style="margin:10px 0 0">✓ <strong>Your ESPN cookies are saved</strong>, so you can leave the boxes below empty.
+        Paste new ones only if ESPN stops accepting them.</p>
+      {% endif %}
+      <div class="help" style="margin-top:10px">
         <p style="margin:0 0 8px"><strong>Easiest:</strong> ask your league manager to turn on
           <em>League → Settings → Basic Settings → "Make League Viewable to Public"</em>. After that, the link alone works.</p>
         <p style="margin:0 0 8px"><strong>Or</strong> paste two cookies from your browser while signed in to ESPN:</p>
@@ -39,31 +128,68 @@
           <label style="flex:2;min-width:240px">espn_s2 <input name="espn_s2" value="{{ espn_s2 }}" autocomplete="off"></label>
           <label style="flex:1;min-width:200px">SWID <input name="swid" value="{{ swid }}" autocomplete="off" placeholder="{XXXXXXXX-XXXX-...}"></label>
         </div>
-        <p class="sub" style="margin:8px 0 0;font-size:13px">These are used only to read your league for this import. We don't save them.</p>
+        <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:14px;color:var(--text);cursor:pointer">
+          <input type="checkbox" name="remember_espn" value="1" style="min-width:0;width:auto;margin-top:3px" {% if remember_espn %}checked{% endif %}>
+          <span><strong>Keep my team updated.</strong> Save these cookies so we can refresh your team every morning
+            (your score, record and the weekly chart). They work like your ESPN sign-in, so only tick this on your own account.
+            You can delete them anytime.</span>
+        </label>
+        <p class="muted" style="margin:8px 0 0;font-size:13px">Unticked, we use them only for this import and don't save them.</p>
       </div>
     </details>
   </form>
+  {% if has_saved_espn %}
+  <form method="post" action="{{ url_for('forget_espn_cookies') }}" style="margin:10px 0 0">
+    <button type="submit" class="ghost" style="padding:5px 12px;font-size:13px">Delete my saved ESPN cookies</button>
+  </form>
+  {% endif %}
+  {% endif %}
 </div>
+
+{% if leagues %}
+<div class="card leaguelist">
+  <h2>2. Pick a league</h2>
+  <p class="muted" style="margin:-6px 0 12px;font-size:14px">{{ leagues.username }}{{ "'s" if platform == 'sleeper' }} {{ label }} leagues
+    {{- ' in ' ~ leagues.season if leagues.season else ', every season' }}</p>
+  {% for year, group in leagues.leagues|groupby('season')|reverse %}
+  <div class="yearhead">{{ year }}</div>
+  {% for l in group %}
+  <form method="post" action="{{ url_for('import_league') }}">
+    <input type="hidden" name="platform" value="{{ platform }}">
+    <input type="hidden" name="link" value="{{ l.league_id }}">
+    <button type="submit"><span>{{ l.name }}</span><span class="muted">{{ l.teams or '?' }} teams →</span></button>
+  </form>
+  {% endfor %}
+  {% else %}
+  <p class="empty">No leagues found.</p>
+  {% endfor %}
+</div>
+{% endif %}
 
 {% if league %}
 <div class="card">
-  <h2>2. Which team is yours?</h2>
+  <h2>{{ '3' if platform == 'yahoo' or (platform == 'sleeper' and leagues is not none) else '2' }}. Which team is yours?</h2>
   <p class="sub" style="margin-bottom:12px">{{ league.league_name }} · {{ league.season }} season ·
     {{ league.scoring_format }} scoring · {{ league.teams|length }} teams</p>
-  <form method="post" action="{{ url_for('import_espn_save') }}">
+  <form method="post" action="{{ url_for('import_league_save') }}">
+    <input type="hidden" name="platform" value="{{ platform }}">
     <input type="hidden" name="league_id" value="{{ league.league_id }}">
     <input type="hidden" name="season" value="{{ league.season }}">
+    {% if platform == 'espn' %}
     <input type="hidden" name="espn_s2" value="{{ espn_s2 }}">
     <input type="hidden" name="swid" value="{{ swid }}">
+    {% if remember_espn %}<input type="hidden" name="remember_espn" value="1">{% endif %}
+    {% endif %}
     <table>
-      <tr><th></th><th>Team</th><th>Manager</th><th class="num">Players</th></tr>
+      <tr><th></th><th>Team</th><th>Manager</th><th>Record</th><th class="num">Players</th></tr>
       {% for t in league.teams %}
       <tr>
         <td style="width:30px"><input type="radio" name="team_id" value="{{ t.team_id }}" id="t{{ t.team_id }}" required
                    style="min-width:0" {% if selected == t.team_id %}checked{% endif %}></td>
         <td><label for="t{{ t.team_id }}" style="display:inline;font-size:14px;color:inherit;cursor:pointer">
-          <strong>{{ t.name }}</strong>{% if t.abbrev %} <span class="pos">{{ t.abbrev }}</span>{% endif %}</label></td>
+          <strong>{{ t.name }}</strong>{% if t.abbrev %} <span class="muted">({{ t.abbrev }})</span>{% endif %}</label></td>
         <td>{{ t.owners or '–' }}</td>
+        <td>{% if t.record.wins is not none %}{{ t.record.wins }}-{{ t.record.losses }}{% if t.record.ties %}-{{ t.record.ties }}{% endif %}{% else %}–{% endif %}</td>
         <td class="num">{{ t.players|length }}</td>
       </tr>
       {% endfor %}

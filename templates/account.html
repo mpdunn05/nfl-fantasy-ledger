@@ -23,9 +23,13 @@
 </div>
 
 <div class="card">
-  <h2>Import from ESPN</h2>
-  <p class="sub" style="margin-bottom:12px">Already playing on ESPN? Paste your league link to copy your roster in.</p>
-  <a href="{{ url_for('import_espn') }}"><button type="button">Import from ESPN</button></a>
+  <h2>Import a team</h2>
+  <p class="sub" style="margin-bottom:12px">Already playing on ESPN, Yahoo or Sleeper? Bring your league in to copy your roster, draft, record and week-by-week scores.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <a href="{{ url_for('import_league', platform='espn') }}"><button type="button">Import from ESPN</button></a>
+    <a href="{{ url_for('import_league', platform='yahoo') }}"><button type="button">Import from Yahoo</button></a>
+    <a href="{{ url_for('import_league', platform='sleeper') }}"><button type="button">Import from Sleeper</button></a>
+  </div>
 </div>
 
 <div class="card">

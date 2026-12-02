@@ -4,63 +4,176 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}NFL Fantasy{% endblock %}</title>
+  <script>
+    // Apply the saved theme before the page paints, so there's no light flash in dark mode
+    (function () {
+      try {
+        var t = localStorage.getItem("theme");
+        if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    :root { --navy:#0c2340; --gold:#c99700; --bg:#f6f7f9; --line:#dde1e6; --text:#1c2430; --muted:#5f6b7a; }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
-    nav { background:var(--navy); padding:0 24px; display:flex; gap:24px; align-items:center; height:56px; }
-    nav .brand { color:#fff; font-weight:700; letter-spacing:.3px; margin-right:12px; }
-    nav a { color:#cfd8e3; text-decoration:none; font-size:15px; }
-    nav a:hover, nav a.on { color:#fff; border-bottom:2px solid var(--gold); padding-bottom:4px; }
-    main { max-width:1100px; margin:28px auto; padding:0 20px; }
-    h1 { margin:0 0 4px; font-size:26px; }
+    /* ---------- color tokens: light ---------- */
+    :root {
+      color-scheme: light;
+      --bg:#f3f5f9; --surface:#ffffff; --surface-2:#eef1f6; --line:#e1e6ee;
+      --text:#111827; --muted:#5d6878;
+      --accent:#00a88f; --accent-hover:#00917c; --accent-ink:#ffffff; --link:#00876f;
+      --nav-bg:#ffffff; --nav-text:#5d6878; --nav-active:#111827;
+      --danger:#dc2626; --danger-ink:#ffffff;
+      --shadow:0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
+      /* value tiers (steal ... bust) and flash messages */
+      --g2-bg:#15803d; --g2-fg:#ffffff;
+      --g1-bg:#dcfce7; --g1-fg:#14532d;
+      --n-bg:#eef1f6;  --n-fg:#111827;
+      --r1-bg:#fee2e2; --r1-fg:#7f1d1d;
+      --r2-bg:#b91c1c; --r2-fg:#ffffff;
+      /* position badges */
+      --qb:#e11d48; --rb:#059669; --wr:#2563eb; --te:#d97706; --k:#7c3aed; --dst:#64748b;
+      --pos-tint:12%;
+    }
+    /* ---------- color tokens: dark (Sleeper-style slate + mint) ---------- */
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg:#0d121b; --surface:#161d2a; --surface-2:#1e2737; --line:#283244;
+        --text:#e9eef6; --muted:#8a96aa;
+        --accent:#2de2c0; --accent-hover:#5aebd0; --accent-ink:#06231d; --link:#2de2c0;
+        --nav-bg:#111827; --nav-text:#8a96aa; --nav-active:#ffffff;
+        --danger:#f2546b; --danger-ink:#1a0509;
+        --shadow:0 1px 2px rgba(0,0,0,.4);
+        --g2-bg:#16a34a; --g2-fg:#04130a;
+        --g1-bg:#123d27; --g1-fg:#86efac;
+        --n-bg:#1e2737;  --n-fg:#e9eef6;
+        --r1-bg:#4a1820; --r1-fg:#fda4af;
+        --r2-bg:#e5484d; --r2-fg:#1a0509;
+        --qb:#fb7194; --rb:#34d399; --wr:#60a5fa; --te:#fbbf24; --k:#a78bfa; --dst:#94a3b8;
+        --pos-tint:18%;
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg:#0d121b; --surface:#161d2a; --surface-2:#1e2737; --line:#283244;
+      --text:#e9eef6; --muted:#8a96aa;
+      --accent:#2de2c0; --accent-hover:#5aebd0; --accent-ink:#06231d; --link:#2de2c0;
+      --nav-bg:#111827; --nav-text:#8a96aa; --nav-active:#ffffff;
+      --danger:#f2546b; --danger-ink:#1a0509;
+      --shadow:0 1px 2px rgba(0,0,0,.4);
+      --g2-bg:#16a34a; --g2-fg:#04130a;
+      --g1-bg:#123d27; --g1-fg:#86efac;
+      --n-bg:#1e2737;  --n-fg:#e9eef6;
+      --r1-bg:#4a1820; --r1-fg:#fda4af;
+      --r2-bg:#e5484d; --r2-fg:#1a0509;
+      --qb:#fb7194; --rb:#34d399; --wr:#60a5fa; --te:#fbbf24; --k:#a78bfa; --dst:#94a3b8;
+      --pos-tint:18%;
+    }
+    /* older templates still say var(--navy); point it at the accent */
+    :root { --navy:var(--link); }
+
+    /* ---------- layout ---------- */
+    * { box-sizing:border-box; }
+    html { background:var(--bg); }
+    body { margin:0; font-family:Inter, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg);
+           color:var(--text); -webkit-font-smoothing:antialiased; }
+    nav { position:sticky; top:0; z-index:10; background:var(--nav-bg); border-bottom:1px solid var(--line);
+          padding:0 24px; display:flex; gap:6px; align-items:center; height:60px; flex-wrap:wrap; }
+    nav .brand { color:var(--text); font-weight:800; font-size:17px; letter-spacing:-.2px; margin-right:14px;
+                 display:flex; align-items:center; gap:8px; text-decoration:none; }
+    nav .brand .dot { width:26px; height:26px; border-radius:8px; background:var(--accent); color:var(--accent-ink);
+                      display:grid; place-items:center; font-size:14px; }
+    nav a.navlink { color:var(--nav-text); text-decoration:none; font-size:14px; font-weight:600;
+                    padding:8px 12px; border-radius:999px; }
+    nav a.navlink:hover { color:var(--nav-active); background:var(--surface-2); }
+    nav a.navlink.on { color:var(--nav-active); background:var(--surface-2); box-shadow:inset 0 -2px 0 var(--accent); }
+    nav .spacer { flex:1; }
+    .themebtn { background:var(--surface-2); color:var(--text); border:1px solid var(--line); width:36px; height:36px;
+                padding:0; border-radius:999px; font-size:16px; display:grid; place-items:center; }
+    .themebtn:hover { border-color:var(--accent); background:var(--surface-2); }
+    main { max-width:1100px; margin:28px auto 48px; padding:0 20px; }
+    h1 { margin:0 0 6px; font-size:28px; font-weight:800; letter-spacing:-.5px; }
     .sub { color:var(--muted); margin:0 0 22px; }
-    .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:20px; }
-    .card h2 { margin:0 0 12px; font-size:17px; }
-    form.inline { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
-    label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:4px; }
-    input, select { padding:8px 10px; border:1px solid var(--line); border-radius:6px; font-size:14px; min-width:120px; }
-    button { padding:8px 14px; border:0; border-radius:6px; background:var(--navy); color:#fff; font-size:14px; cursor:pointer; }
-    button.small { padding:5px 10px; font-size:13px; }
-    button.danger { background:#b42318; }
-    button.ghost { background:#eef1f5; color:var(--text); }
-    table { width:100%; border-collapse:collapse; font-size:14px; }
-    th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); }
-    th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.4px; }
-    td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
-    tr:hover td { background:#fafbfc; }
-    .pos { display:inline-block; min-width:30px; text-align:center; font-size:11px; font-weight:700; padding:2px 6px; border-radius:4px; background:#e8edf3; color:var(--navy); }
-    .flash { padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:14px; }
-    .flash.ok { background:#e7f6ec; color:#14532d; }
-    .flash.error { background:#fdecea; color:#7a1c13; }
-    .empty { color:var(--muted); font-style:italic; }
-    a.link { color:var(--navy); font-weight:600; text-decoration:none; }
-    a.link:hover { text-decoration:underline; }
+    code { font-size:13px; background:var(--surface-2); padding:2px 6px; border-radius:5px; }
+
+    .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:20px 22px;
+            margin-bottom:20px; box-shadow:var(--shadow); }
+    .card h2 { margin:0 0 14px; font-size:17px; font-weight:700; letter-spacing:-.2px; }
     .row { display:flex; gap:20px; flex-wrap:wrap; }
     .row > .card { flex:1; min-width:300px; }
-    nav .spacer { flex:1; }
-    .mine { display:inline-block; font-size:11px; font-weight:700; padding:2px 6px; border-radius:4px; background:#fff4d6; color:#7a5a00; margin-left:6px; }
+
+    /* ---------- forms ---------- */
+    form.inline { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+    label { display:flex; flex-direction:column; font-size:12px; font-weight:600; color:var(--muted); gap:5px; }
+    input, select { padding:9px 12px; border:1px solid var(--line); border-radius:10px; font-size:14px; min-width:120px;
+                    background:var(--surface-2); color:var(--text); font-family:inherit; }
+    input:focus, select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+    input::placeholder { color:var(--muted); opacity:.8; }
+    button { padding:9px 18px; border:0; border-radius:999px; background:var(--accent); color:var(--accent-ink);
+             font-size:14px; font-weight:700; cursor:pointer; font-family:inherit; }
+    button:hover { background:var(--accent-hover); }
+    button.small { padding:6px 12px; font-size:13px; }
+    button.danger { background:var(--danger); color:var(--danger-ink); }
+    button.danger:hover { filter:brightness(1.08); background:var(--danger); }
+    /* small in-table delete buttons stay quiet until hovered */
+    button.small.danger { background:transparent; color:var(--danger);
+                          border:1px solid color-mix(in srgb, var(--danger) 45%, transparent); }
+    button.small.danger:hover { background:var(--danger); color:var(--danger-ink); filter:none; }
+    button.ghost { background:var(--surface-2); color:var(--text); border:1px solid var(--line); }
+    button.ghost:hover { border-color:var(--accent); }
+
+    /* ---------- tables ---------- */
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { text-align:left; padding:10px 10px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.6px; }
+    td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+    tr:hover td { background:var(--surface-2); }
+    tr:last-child td { border-bottom:0; }
+
+    /* ---------- badges, messages, links ---------- */
+    .pos { --c:var(--dst); display:inline-block; min-width:36px; text-align:center; font-size:11px; font-weight:800;
+           padding:3px 7px; border-radius:6px; letter-spacing:.3px;
+           color:var(--c); background:color-mix(in srgb, var(--c) var(--pos-tint), transparent); }
+    .pos.p-QB { --c:var(--qb); } .pos.p-RB { --c:var(--rb); } .pos.p-WR { --c:var(--wr); }
+    .pos.p-TE { --c:var(--te); } .pos.p-K  { --c:var(--k); }
+    .flash { padding:11px 16px; border-radius:12px; margin-bottom:16px; font-size:14px; font-weight:500; }
+    .flash.ok { background:var(--g1-bg); color:var(--g1-fg); }
+    .flash.error { background:var(--r1-bg); color:var(--r1-fg); }
+    .empty { color:var(--muted); font-style:italic; }
+    a.link { color:var(--link); font-weight:600; text-decoration:none; }
+    a.link:hover { text-decoration:underline; }
+    .mine { display:inline-block; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px; margin-left:6px;
+            background:color-mix(in srgb, var(--accent) 18%, transparent); color:var(--link); letter-spacing:.4px; }
     .authbox { max-width:420px; margin:20px auto; }
     .authbox form { display:flex; flex-direction:column; gap:12px; }
     .authbox input { width:100%; }
+
+    @media (max-width:640px) {
+      nav { height:auto; padding:10px 16px; }
+      main { padding:0 16px; }
+      .card { padding:16px; overflow-x:auto; }
+    }
   </style>
 </head>
 <body>
   <nav>
-    <span class="brand">🏈 NFL Fantasy</span>
-    <a href="{{ url_for('index') }}">Home</a>
-    <a href="{{ url_for('players') }}" class="{% block nav_players %}{% endblock %}">Players</a>
-    <a href="{{ url_for('teams') }}" class="{% block nav_teams %}{% endblock %}">All Teams</a>
+    <a class="brand" href="{{ url_for('index') }}"><span class="dot">🏈</span>NFL Fantasy</a>
+    <a class="navlink" href="{{ url_for('index') }}">Home</a>
+    <a class="navlink {% block nav_players %}{% endblock %}" href="{{ url_for('players') }}">Players</a>
+    <a class="navlink {% block nav_teams %}{% endblock %}" href="{{ url_for('teams') }}">All Teams</a>
     <span class="spacer"></span>
     {% if session.user_id %}
-      <a href="{{ url_for('account') }}" class="{% block nav_account %}{% endblock %}">My Account ({{ session.username }})</a>
+      <a class="navlink {% block nav_account %}{% endblock %}" href="{{ url_for('account') }}">My Account ({{ session.username }})</a>
       <form method="post" action="{{ url_for('logout') }}" style="margin:0">
         <button class="small ghost" type="submit">Sign out</button>
       </form>
     {% else %}
-      <a href="{{ url_for('login') }}" class="{% block nav_login %}{% endblock %}">Sign in</a>
-      <a href="{{ url_for('signup') }}" class="{% block nav_signup %}{% endblock %}">Create account</a>
+      <a class="navlink {% block nav_login %}{% endblock %}" href="{{ url_for('login') }}">Sign in</a>
+      <a class="navlink {% block nav_signup %}{% endblock %}" href="{{ url_for('signup') }}">Create account</a>
     {% endif %}
+    <button class="themebtn" id="themeToggle" type="button" title="Switch light / dark mode" aria-label="Switch light or dark mode">🌙</button>
   </nav>
   <main>
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -68,5 +181,28 @@
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
+  <script>
+    // Light/dark toggle. Starts from the device setting; a click is remembered in this browser.
+    (function () {
+      var root = document.documentElement, btn = document.getElementById("themeToggle");
+      function isDark() {
+        var t = root.getAttribute("data-theme");
+        return t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      }
+      function paint() { btn.textContent = isDark() ? "☀️" : "🌙"; }
+      btn.addEventListener("click", function () {
+        var next = isDark() ? "light" : "dark";
+        root.setAttribute("data-theme", next);
+        try { localStorage.setItem("theme", next); } catch (e) {}
+        paint();
+      });
+      paint();
+      // Color each position badge (QB, RB, WR, TE, K) from its text
+      document.querySelectorAll(".pos").forEach(function (el) {
+        var p = el.textContent.trim().toUpperCase();
+        if (/^(QB|RB|WR|TE|K)$/.test(p)) el.classList.add("p-" + p);
+      });
+    })();
+  </script>
 </body>
 </html>

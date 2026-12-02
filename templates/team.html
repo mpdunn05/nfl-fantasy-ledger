@@ -15,32 +15,271 @@
   .muted { color:var(--muted); }
   tr.gone td { color:var(--muted); }
   /* draft value tiers: dark green = steal ... dark red = bust */
-  .fin { display:inline-block; font-weight:700; padding:2px 8px; border-radius:5px; }
-  .fin.g2 { background:#15803d; color:#fff; }
-  .fin.g1 { background:#dcfce7; color:#14532d; }
-  .fin.n  { background:#eef1f5; color:var(--text); }
-  .fin.r1 { background:#fee2e2; color:#7f1d1d; }
-  .fin.r2 { background:#b91c1c; color:#fff; }
-  .legend { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:12px; margin-top:10px; color:var(--muted); }
+  .fin { display:inline-block; font-weight:700; padding:3px 9px; border-radius:7px; }
+  .fin.g2 { background:var(--g2-bg); color:var(--g2-fg); }
+  .fin.g1 { background:var(--g1-bg); color:var(--g1-fg); }
+  .fin.n  { background:var(--n-bg);  color:var(--n-fg); }
+  .fin.r1 { background:var(--r1-bg); color:var(--r1-fg); }
+  .fin.r2 { background:var(--r2-bg); color:var(--r2-fg); }
+  .legend { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:12px; margin-top:12px; color:var(--muted); }
   .legend .fin { font-size:11px; }
-  .gradebox { display:flex; gap:16px; align-items:center; padding:12px 14px; margin-bottom:14px;
-              background:#fafbfc; border:1px solid var(--line); border-radius:8px; }
-  .gradebox .letter { font-size:30px; min-width:64px; text-align:center; padding:8px 10px; border-radius:8px; }
+  a.sortlink { color:inherit; text-decoration:none; white-space:nowrap; }
+  a.sortlink:hover { color:var(--link); }
+  a.sortlink.on { color:var(--link); }
+  tr.newgroup td { border-top:2px solid var(--line); }
+  .season { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:20px; }
+  .season .tile { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px 18px;
+                  box-shadow:var(--shadow); }
+  .season .tile.champ { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+  .season .label { font-size:11px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:var(--muted); }
+  .season .big { font-size:28px; font-weight:800; letter-spacing:-.5px; margin:6px 0 2px; font-variant-numeric:tabular-nums; }
+  .season .small { font-size:13px; color:var(--muted); }
+  .season .rk { font-weight:700; color:var(--text); }
+  .season .rk.top { color:var(--g1-fg); }
+  .season .rk.low { color:var(--r1-fg); }
+  @media (max-width:760px) { .season { grid-template-columns:repeat(2, 1fr); } }
+  .weekly .legend { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13px; color:var(--muted); margin:-4px 0 12px; }
+  .weekly .legend > span::before { content:""; display:inline-block; width:18px; height:0; margin-right:6px;
+                                 vertical-align:middle; border-top:3px solid var(--accent); }
+  .weekly .legend > .l-median::before { border-top:2px dashed var(--muted); }
+  .weekly .legend > .l-best::before { border-top:2px dotted var(--text); opacity:.6; }
+  .weekly .legend > .l-range::before { height:10px; border:0; background:var(--surface-2); outline:1px solid var(--line); }
+  .weekly .chartbox { position:relative; height:320px; }
+  .weekly details { margin-top:14px; }
+  .weekly summary { cursor:pointer; font-size:14px; font-weight:600; }
+  .res { display:inline-block; min-width:22px; text-align:center; font-weight:800; font-size:12px; border-radius:6px; padding:1px 5px; }
+  .res.W { background:var(--g1-bg); color:var(--g1-fg); }
+  .res.L { background:var(--r1-bg); color:var(--r1-fg); }
+  .res.T { background:var(--n-bg); color:var(--n-fg); }
+  .gradebox { display:flex; gap:18px; align-items:center; padding:16px 18px; margin-bottom:16px;
+              background:var(--surface-2); border:1px solid var(--line); border-radius:14px; }
+  .gradebox .letter { font-size:32px; font-weight:800; min-width:72px; text-align:center; padding:10px 12px; border-radius:14px; }
+  .syncline { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:-6px 0 16px; font-size:13px; color:var(--muted); }
+  .syncline form { margin:0; }
+  .syncline button { padding:5px 12px; font-size:13px; }
+  .syncerr { margin:-8px 0 16px; font-size:13px; color:var(--r2-bg); }
 </style>
 <p><a class="link" href="{{ url_for('teams') }}">← All teams</a>
   {% if is_owner %} · <a class="link" href="{{ url_for('account') }}">My Account</a>{% endif %}</p>
 <h1>{{ team.team_name }}</h1>
 <p class="sub">Owner {{ team.username }} · {{ team.league_name or 'No league' }} · {{ team.season }} season ·
   {{ team.scoring_format }} scoring · <strong>{{ '%.1f'|format(total) }} total points</strong></p>
+{% if team.platform != 'manual' %}
+<div class="syncline">
+  <span>Updated from {{ {'espn': 'ESPN', 'yahoo': 'Yahoo', 'sleeper': 'Sleeper'}[team.platform] }}
+    {{ team.last_synced_at|ago if team.last_synced_at else 'when it was imported' }}{% if team.season == current_season %}
+    · updates every morning{% endif %}</span>
+  {% if is_owner %}
+  <form method="post" action="{{ url_for('refresh_team', team_id=team.team_id) }}">
+    <button type="submit" class="ghost">Refresh now</button>
+  </form>
+  {% endif %}
+</div>
+{% if team.sync_error and is_owner %}
+<p class="syncerr">Last update failed: {{ team.sync_error }}</p>
+{% endif %}
+{% endif %}
+
+{% if team.wins is not none %}
+{% set n = team.league_size %}
+<div class="season">
+  <div class="tile">
+    <div class="label">Record</div>
+    <div class="big">{{ team.wins }}-{{ team.losses }}{% if team.ties %}-{{ team.ties }}{% endif %}</div>
+    {% set games = team.wins + team.losses + (team.ties or 0) %}
+    <div class="small">{% if games %}{{ '%.0f'|format(100 * (team.wins + 0.5 * (team.ties or 0)) / games) }}% win rate{% else %}No games yet{% endif %}</div>
+  </div>
+  <div class="tile {{ 'champ' if team.final_rank == 1 }}">
+    {% if team.final_rank %}
+      <div class="label">Final finish</div>
+      <div class="big">{{ team.final_rank|ordinal }}{% if team.final_rank == 1 %} 🏆{% endif %}</div>
+      <div class="small">{% if team.final_rank == 1 %}League champion{% else %}of {{ n }} teams{% endif %}{% if team.playoff_seed %} · {{ team.playoff_seed|ordinal }} seed{% endif %}</div>
+    {% elif team.playoff_seed %}
+      <div class="label">Standing</div>
+      <div class="big">{{ team.playoff_seed|ordinal }}</div>
+      <div class="small">of {{ n }} teams · season in progress</div>
+    {% else %}
+      <div class="label">Finish</div><div class="big">–</div><div class="small">Not available</div>
+    {% endif %}
+  </div>
+  <div class="tile">
+    <div class="label">Points for</div>
+    <div class="big">{{ '{:,.1f}'.format(team.points_for) if team.points_for is not none else '–' }}</div>
+    <div class="small">{% if team.pf_rank %}<span class="rk {{ 'top' if team.pf_rank <= (n // 3) else ('low' if team.pf_rank > n - n // 3) }}">{{ team.pf_rank|ordinal }}</span> most in league{% endif %}</div>
+  </div>
+  <div class="tile">
+    <div class="label">Points against</div>
+    <div class="big">{{ '{:,.1f}'.format(team.points_against) if team.points_against is not none else '–' }}</div>
+    <div class="small">{% if team.pa_rank %}<span class="rk {{ 'low' if team.pa_rank <= (n // 3) else ('top' if team.pa_rank > n - n // 3) }}">{{ team.pa_rank|ordinal }}</span> most in league{% endif %}</div>
+  </div>
+</div>
+{% elif team.platform in ('espn', 'yahoo', 'sleeper') and is_owner %}
+<p class="muted" style="font-size:13px;margin:-8px 0 18px">
+  <a class="link" href="{{ url_for('import_league', platform=team.platform) }}">Re-import this team</a> to see your record, finish and points for/against.</p>
+{% endif %}
+
+{% if weekly %}
+{% set wk = weekly %}
+{% set nt = wk.teams or team.league_size %}
+<div class="season">
+  <div class="tile">
+    <div class="label">All-play record</div>
+    <div class="big">{{ wk.allplay.w }}-{{ wk.allplay.l }}{% if wk.allplay.t %}-{{ wk.allplay.t }}{% endif %}</div>
+    <div class="small">Playing every team every week{% if wk.allplay.pct is not none %} · beat {{ '%.0f'|format(100 * wk.allplay.pct) }}%{% endif %}</div>
+  </div>
+  <div class="tile">
+    <div class="label">Luck</div>
+    {% if wk.luck is not none %}
+    <div class="big"><span class="rk {{ 'top' if wk.luck >= 1 else ('low' if wk.luck <= -1) }}">{{ '%+.1f'|format(wk.luck) }}</span> wins</div>
+    <div class="small">{{ wk.actual.w }}-{{ wk.actual.l }} actual vs {{ '%.1f'|format(wk.expected_wins) }} expected wins
+      {%- if wk.luck_rank %} · <span class="rk">{{ wk.luck_rank|ordinal }}</span> luckiest of {{ nt }}{% endif %}</div>
+    {% else %}<div class="big">–</div><div class="small">No matchups yet</div>{% endif %}
+  </div>
+  <div class="tile">
+    <div class="label">vs. league median</div>
+    <div class="big">{{ wk.median_record.w }}-{{ wk.median_record.l }}</div>
+    <div class="small">Weeks you scored above / below the league's middle score</div>
+  </div>
+  <div class="tile">
+    <div class="label">Left on the bench</div>
+    {% if wk.bench is not none %}
+    <div class="big">{{ '{:,.1f}'.format(wk.bench) }}</div>
+    <div class="small">{{ '%.0f'|format(100 * wk.efficiency) }}% of your best possible points
+      {%- if wk.bench_rank %} · <span class="rk {{ 'top' if wk.bench_rank <= (nt // 3) else ('low' if wk.bench_rank > nt - nt // 3) }}">{{ wk.bench_rank|ordinal }}</span> best lineups of {{ nt }}{% endif %}</div>
+    {% else %}<div class="big">–</div><div class="small">Lineups not available for this league</div>{% endif %}
+  </div>
+</div>
+
+<div class="card weekly">
+  <h2>Week by week</h2>
+  <div class="legend">
+    <span class="l-you">{{ team.team_name }} (dot = <span class="res W" style="padding:0 4px">W</span> / <span class="res L" style="padding:0 4px">L</span>)</span>
+    <span class="l-median">League median</span>
+    <span class="l-range">League low to high</span>
+    {% if wk.has_best %}<span class="l-best">Best possible lineup</span>{% endif %}
+  </div>
+  <div class="chartbox"><canvas id="weeklyChart" aria-label="Weekly points chart" role="img"></canvas></div>
+  <details>
+    <summary>Show every week</summary>
+    <table style="margin-top:10px">
+      <tr><th>Week</th><th class="num">You</th><th>Opponent</th><th>Result</th><th class="num">League median</th>
+          <th class="num">Your rank</th>{% if wk.has_best %}<th class="num">Best possible</th>{% endif %}<th class="num">All-play</th></tr>
+      {% for w in wk.weeks %}
+      <tr>
+        <td>{{ w.week }}</td>
+        <td class="num"><strong>{{ '%.2f'|format(w.points) }}</strong></td>
+        <td>{% if w.opp_points is not none %}{{ w.opp_name or 'Opponent' }} <span class="muted">{{ '%.2f'|format(w.opp_points) }}</span>{% else %}<span class="muted">No matchup</span>{% endif %}</td>
+        <td>{% if w.result %}<span class="res {{ w.result }}">{{ w.result }}</span>{% else %}–{% endif %}</td>
+        <td class="num">{{ '%.2f'|format(w.median) }}</td>
+        <td class="num">{{ w.rank|ordinal }} of {{ w.teams }}</td>
+        {% if wk.has_best %}<td class="num">{{ '%.2f'|format(w.best) }}</td>{% endif %}
+        <td class="num">{{ w.ap_w }}-{{ w.ap_l }}{% if w.ap_t %}-{{ w.ap_t }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p class="muted" style="font-size:13px;margin:10px 0 0">Regular-season weeks that have finished.
+      <strong>All-play</strong> = your record if you had played every team that week.
+      <strong>Luck</strong> = actual wins minus the wins your weekly scores would earn on average.
+      <strong>Best possible</strong> = the most you could have scored that week by starting the right players from your roster.</p>
+  </details>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+(function () {
+  var W = {{ wk.weeks|tojson }}, hasBest = {{ wk.has_best|tojson }}, me = {{ team.team_name|tojson }};
+  var canvas = document.getElementById("weeklyChart"), chart = null;
+  if (!window.Chart || !canvas) return;
+
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function alpha(hex, a) {
+    var h = hex.replace("#", "");
+    if (h.length === 3) h = h.split("").map(function (c) { return c + c; }).join("");
+    return "rgba(" + parseInt(h.slice(0, 2), 16) + "," + parseInt(h.slice(2, 4), 16) + "," + parseInt(h.slice(4, 6), 16) + "," + a + ")";
+  }
+  function pts(v) { return v == null ? "–" : v.toFixed(2); }
+  function ord(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+
+  function draw() {
+    var accent = css("--accent"), muted = css("--muted"), text = css("--text"), line = css("--line"),
+        win = css("--g2-bg"), loss = css("--r2-bg"), surface = css("--surface");
+    var col = function (w) { return w.result === "W" ? win : (w.result === "L" ? loss : muted); };
+    var sets = [
+      {label: "League high", key: "high", data: W.map(function (w) { return w.high; }), borderWidth: 0,
+       pointRadius: 0, pointHitRadius: 0, fill: "+1", backgroundColor: alpha(muted, 0.14)},
+      {label: "League low", key: "low", data: W.map(function (w) { return w.low; }), borderWidth: 0,
+       pointRadius: 0, pointHitRadius: 0, fill: false},
+      {label: "League median", key: "median", data: W.map(function (w) { return w.median; }), borderColor: muted,
+       borderDash: [6, 4], borderWidth: 2, pointRadius: 0, fill: false, cubicInterpolationMode: "monotone"}
+    ];
+    if (hasBest) sets.push({label: "Best possible lineup", key: "best", data: W.map(function (w) { return w.best; }),
+      borderColor: alpha(text, 0.55), borderDash: [2, 3], borderWidth: 2, pointRadius: 0, fill: false, cubicInterpolationMode: "monotone"});
+    sets.push({label: me, key: "you", data: W.map(function (w) { return w.points; }), borderColor: accent,
+      borderWidth: 3, cubicInterpolationMode: "monotone", fill: false, pointRadius: 5, pointHoverRadius: 7, pointBorderWidth: 2,
+      pointBorderColor: surface, pointBackgroundColor: W.map(col)});
+
+    if (chart) chart.destroy();
+    chart = new Chart(canvas, {
+      type: "line",
+      data: {labels: W.map(function (w) { return "Wk " + w.week; }), datasets: sets},
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: {mode: "index", intersect: false},
+        scales: {
+          x: {grid: {display: false}, ticks: {color: muted}, border: {color: line}},
+          y: {grid: {color: line}, ticks: {color: muted}, border: {display: false},
+              title: {display: true, text: "Fantasy points", color: muted}}
+        },
+        plugins: {
+          legend: {display: false},
+          tooltip: {
+            itemSort: function (a, b) { return b.parsed.y - a.parsed.y; },
+            callbacks: {
+              title: function (items) { var w = W[items[0].dataIndex]; return "Week " + w.week + " · " + ord(w.rank) + " of " + w.teams + " in the league"; },
+              label: function (item) {
+                var w = W[item.dataIndex], k = item.dataset.key;
+                if (k === "you") return " " + me + ": " + pts(w.points) +
+                  (w.result ? "  (" + w.result + " vs " + (w.opp_name || "opponent") + ", " + pts(w.opp_points) + ")" : "");
+                return " " + item.dataset.label + ": " + pts(item.parsed.y);
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  draw();
+  // Redraw in the new colors when the theme changes
+  new MutationObserver(draw).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: dark)");
+    if (mq.addEventListener) mq.addEventListener("change", draw);
+  }
+})();
+</script>
+{% elif team.platform in ('espn', 'yahoo', 'sleeper') and is_owner %}
+<p class="muted" style="font-size:13px;margin:-8px 0 18px">
+  <a class="link" href="{{ url_for('import_league', platform=team.platform) }}">Re-import this team</a>
+  to see your week-by-week chart, all-play record and luck.</p>
+{% endif %}
 
 <div class="card">
   <h2>Roster</h2>
   {% if roster %}
   <table>
-    <tr><th>Player</th><th>Pos</th><th>{{ team.season }} NFL team</th><th>Finish</th>
-        <th class="num">Games</th><th class="num">Points</th>{% if is_owner %}<th></th>{% endif %}</tr>
+    {% macro sort_th(key, label, cls='') -%}
+      {%- set active = sort == key -%}
+      {%- set next_dir = ('desc' if direction == 'asc' else 'asc') if active else sort_defaults[key] -%}
+      <th class="{{ cls }}"><a class="sortlink{{ ' on' if active }}"
+          href="{{ url_for('team_detail', team_id=team.team_id, sort=key, dir=next_dir, q=q or None) }}"
+          title="Sort by {{ label|lower }}">{{ label }}{% if active %} {{ '▲' if direction == 'asc' else '▼' }}{% endif %}</a></th>
+    {%- endmacro %}
+    <tr>{{ sort_th('name', 'Player') }}{{ sort_th('position', 'Pos') }}{{ sort_th('team', team.season ~ ' NFL team') }}
+        {{ sort_th('finish', 'Finish') }}{{ sort_th('games', 'Games', 'num') }}{{ sort_th('points', 'Points', 'num') }}
+        {% if is_owner %}<th></th>{% endif %}</tr>
     {% for r in roster %}
-    <tr>
+    <tr class="{{ 'newgroup' if sort == 'position' and not loop.first and r.position != loop.previtem.position }}">
       <td>{{ r.full_name }}</td>
       <td><span class="pos">{{ r.position or '–' }}</span></td>
       <td>{{ r.season_team or 'Did not play' }}</td>
@@ -58,7 +297,12 @@
     {% endfor %}
   </table>
   {% else %}
+  {% if team.platform in ('espn', 'yahoo', 'sleeper') and not draft %}
+  <p class="empty">No players yet. This league probably hasn't drafted.
+    {% if is_owner %}<a class="link" href="{{ url_for('import_league', platform=team.platform) }}">Import it again</a> after your draft to bring in your roster.{% endif %}</p>
+  {% else %}
   <p class="empty">No players yet.{% if is_owner %} Search below to add some.{% endif %}</p>
+  {% endif %}
   {% endif %}
   {% if roster and has_stats %}
   <p class="muted" style="font-size:12px;margin:10px 0 0">
@@ -115,7 +359,7 @@
   </table>
   {% if needs_reimport %}
   <p class="empty" style="margin:10px 0 0">This draft was imported before value grades existed.
-    {% if is_owner %}<a class="link" href="{{ url_for('import_espn') }}">Re-import the team</a> to see them.{% endif %}</p>
+    {% if is_owner %}<a class="link" href="{{ url_for('import_league', platform=team.platform) }}">Re-import the team</a> to see them.{% endif %}</p>
   {% elif has_stats %}
   <div class="legend">
     <span>Finish color = draft value:</span>
@@ -129,10 +373,10 @@
     Kickers are ranked by 3 pts per FG + 1 per extra point.</p>
   {% endif %}
 </div>
-{% elif team.platform == 'espn' and is_owner %}
+{% elif team.platform in ('espn', 'yahoo', 'sleeper') and is_owner %}
 <div class="card">
   <h2>Draft recap</h2>
-  <p class="empty">Re-import this team from <a class="link" href="{{ url_for('import_espn') }}">Import from ESPN</a> to load your full draft.</p>
+  <p class="empty">Re-import this team from <a class="link" href="{{ url_for('import_league', platform=team.platform) }}">the import page</a> to load your full draft.</p>
 </div>
 {% endif %}
 
@@ -142,6 +386,7 @@
     <h2>Add a player</h2>
     <form class="inline" method="get" action="{{ url_for('team_detail', team_id=team.team_id) }}">
       <label>Player name <input name="q" value="{{ q }}" placeholder="e.g. Jefferson"></label>
+      <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ direction }}">
       <button type="submit" class="ghost">Find</button>
     </form>
     {% if q %}

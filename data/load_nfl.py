@@ -1,18 +1,20 @@
 """
 Load nflverse CSVs into the team database (awrobel).
 
-Fills the existing tables:   nfl_players, player_week_stats
-Creates + fills new tables:  nfl_teams, nfl_games
+Fills the tables nfl_teams, nfl_games, nfl_players and player_week_stats
+(they are created by schema.sql).
 
 Run from the data folder, with the nflenv environment active:
     pip install pymysql              (first time only)
     python load_nfl.py --dry-run     (reads the CSVs, prints counts, touches nothing)
     python load_nfl.py               (loads into MySQL)
 
-Re-running is safe: INSERT IGNORE skips rows that already exist.
+Re-running is safe: rows that already exist are updated in place (picks up stat
+corrections and final scores), new rows are added.
 """
 import csv
 import getpass
+import os
 import sys
 
 DB_NAME = "awrobel"
@@ -45,37 +47,6 @@ def num(x, cast=int):
 def read(name):
     with open(name, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
-
-
-CREATE_TEAMS = """
-CREATE TABLE IF NOT EXISTS nfl_teams (
-    team_abbr      VARCHAR(5)   PRIMARY KEY,
-    team_name      VARCHAR(50),
-    team_nick      VARCHAR(30),
-    conference     VARCHAR(5),
-    division       VARCHAR(20),
-    primary_color  VARCHAR(10),
-    logo_url       VARCHAR(255)
-)"""
-
-CREATE_GAMES = """
-CREATE TABLE IF NOT EXISTS nfl_games (
-    game_id     VARCHAR(20) PRIMARY KEY,
-    season      SMALLINT    NOT NULL,
-    game_type   VARCHAR(5),
-    week        TINYINT,
-    gameday     DATE,
-    away_team   VARCHAR(5)  NOT NULL,
-    home_team   VARCHAR(5)  NOT NULL,
-    away_score  SMALLINT,
-    home_score  SMALLINT,
-    overtime    TINYINT,
-    stadium     VARCHAR(80),
-    roof        VARCHAR(15),
-    surface     VARCHAR(20),
-    FOREIGN KEY (away_team) REFERENCES nfl_teams(team_abbr) ON UPDATE CASCADE,
-    FOREIGN KEY (home_team) REFERENCES nfl_teams(team_abbr) ON UPDATE CASCADE
-)"""
 
 
 def build_rows():
@@ -187,19 +158,21 @@ def main():
 
     import pymysql
     conn = pymysql.connect(host=DB_HOST, user=DB_USER,
-                           password=getpass.getpass("\nMySQL password: "),
+                           password=os.environ.get("DB_PASSWORD") or getpass.getpass("\nMySQL password: "),
                            database=DB_NAME, charset="utf8mb4", autocommit=False)
     cur = conn.cursor()
-    cur.execute(CREATE_TEAMS)
-    cur.execute(CREATE_GAMES)
-    conn.commit()
 
     print("Inserting...")
     for t in ORDER:
         cols, rows = data[t]
-        sql = "INSERT IGNORE INTO {} ({}) VALUES ({})".format(
-            t, ", ".join(cols), ", ".join(["%s"] * len(cols)))
-        for i in range(0, len(rows), 1000):
+        # "Upsert": insert new rows; a row whose key already exists gets its columns updated.
+        # For nfl_teams the finished SQL looks like:
+        #   INSERT INTO nfl_teams (team_abbr, team_name, ...) VALUES (%s, %s, ...)
+        #   ON DUPLICATE KEY UPDATE team_abbr=VALUES(team_abbr), team_name=VALUES(team_name), ...
+        sql = "INSERT INTO {} ({}) VALUES ({}) ON DUPLICATE KEY UPDATE {}".format(
+            t, ", ".join(cols), ", ".join(["%s"] * len(cols)),
+            ", ".join("{0}=VALUES({0})".format(c) for c in cols))
+        for i in range(0, len(rows), 1000):         # 1,000 rows at a time
             cur.executemany(sql, rows[i:i + 1000])
         conn.commit()
         print(f"  {t}: done")

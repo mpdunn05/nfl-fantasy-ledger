@@ -7,8 +7,7 @@ set -a; . ../../.env; set +a
 SEASON=$(( 10#$(date +%m) >= 8 ? $(date +%Y) : $(date +%Y) - 1 ))
 echo "=== $(date) season $SEASON ==="
 ~/nflenv/bin/python ../export_nfl.py "$SEASON" &&
-~/nflenv/bin/python ../load_nfl.py &&
-~/nflenv/bin/python ../load_expected.py
+~/nflenv/bin/python ../load_nfl.py
 echo "=== stats finished $(date), exit $? ==="
 # Then refresh every imported team (scores, records, weekly chart), even if the stats step failed
 ~/nd-venv/bin/python3 ../refresh_teams.py

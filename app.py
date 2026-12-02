@@ -112,10 +112,7 @@ def newest_stats_season():
 # ---------------------------------------------------------------- existing pages
 TABLES = [
     ("player_week_stats",    "Weekly fantasy stats per player"),
-    ("player_week_expected", "Expected fantasy points per player-week"),
     ("nfl_players",          "Every NFL player"),
-    ("nfl_games",            "Game results and schedules"),
-    ("nfl_teams",            "NFL teams"),
     ("users",                "App users"),
     ("fantasy_teams",        "Fantasy teams created in the app"),
     ("roster_entries",       "Players on fantasy rosters"),
@@ -693,7 +690,6 @@ def team_detail(team_id):
     # scoring format. LEFT JOIN keeps players with no stats that season (0 games).
     roster = query("""
         SELECT roster.roster_entry_id, players.player_id, players.full_name, players.position,
-               roster.draft_round, roster.draft_pick,
                GROUP_CONCAT(DISTINCT stats.team SEPARATOR '/') AS season_team,
                COUNT(stats.week) AS games,
                ROUND(SUM(CASE %(format)s
@@ -840,14 +836,13 @@ PLATFORMS = {
 def save_yahoo_token(uid, tok):
     # Insert the user's row, or replace it if they already have one ("upsert")
     modify("""
-        INSERT INTO yahoo_tokens (user_id, access_token, refresh_token, expires_at, yahoo_guid)
-        VALUES (%s, %s, %s, %s, %s)
+        INSERT INTO yahoo_tokens (user_id, access_token, refresh_token, expires_at)
+        VALUES (%s, %s, %s, %s)
         ON DUPLICATE KEY UPDATE
             access_token  = VALUES(access_token),
             refresh_token = VALUES(refresh_token),
-            expires_at    = VALUES(expires_at),
-            yahoo_guid    = VALUES(yahoo_guid)""",
-           (uid, tok["access_token"], tok["refresh_token"], tok["expires_at"], tok["yahoo_guid"]))
+            expires_at    = VALUES(expires_at)""",
+           (uid, tok["access_token"], tok["refresh_token"], tok["expires_at"]))
 
 
 def yahoo_token(uid):
@@ -1222,11 +1217,11 @@ def sync_team(uid, platform, league_id, season, ext_team_id, cookies=(None, None
                 player_id = found.get(p["ext_id"])
                 if player_id and player_id not in added:
                     added.add(player_id)
-                    roster_rows.append((team_id, player_id, p["draft_round"], p["draft_pick"]))
+                    roster_rows.append((team_id, player_id))
             cur.execute("DELETE FROM roster_entries WHERE team_id = %s", (team_id,))
             cur.executemany("""
-                INSERT INTO roster_entries (team_id, player_id, draft_round, draft_pick)
-                VALUES (%s, %s, %s, %s)""", roster_rows)
+                INSERT INTO roster_entries (team_id, player_id)
+                VALUES (%s, %s)""", roster_rows)
 
             # 6. Full draft, including players since traded or dropped
             cur.execute("DELETE FROM draft_picks WHERE team_id = %s", (team_id,))

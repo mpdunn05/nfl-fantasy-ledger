@@ -72,96 +72,31 @@ CREATE TABLE fantasy_teams (
 -- 2. NFL data: loaded from nflverse every morning by data/update_stats.sh
 -- ---------------------------------------------------------------------
 
--- One row per NFL team, including old abbreviations (OAK, SD, STL, ...)
-CREATE TABLE nfl_teams (
-  team_abbr     VARCHAR(5)   PRIMARY KEY,           -- e.g. 'KC'
-  team_name     VARCHAR(50)  NULL,
-  team_nick     VARCHAR(30)  NULL,
-  conference    VARCHAR(5)   NULL,
-  division      VARCHAR(20)  NULL,
-  primary_color VARCHAR(10)  NULL,
-  logo_url      VARCHAR(255) NULL
-);
-
--- One row per NFL game
-CREATE TABLE nfl_games (
-  game_id    VARCHAR(20) PRIMARY KEY,               -- e.g. '2025_01_DAL_PHI'
-  season     SMALLINT    NOT NULL,
-  game_type  VARCHAR(5)  NULL,                      -- REG, WC, DIV, CON, SB
-  week       TINYINT     NULL,
-  gameday    DATE        NULL,
-  away_team  VARCHAR(5)  NOT NULL,
-  home_team  VARCHAR(5)  NOT NULL,
-  away_score SMALLINT    NULL,                      -- NULL until the game is played
-  home_score SMALLINT    NULL,
-  overtime   TINYINT     NULL,
-  stadium    VARCHAR(80) NULL,
-  roof       VARCHAR(15) NULL,
-  surface    VARCHAR(20) NULL,
-  FOREIGN KEY (away_team) REFERENCES nfl_teams(team_abbr) ON UPDATE CASCADE,
-  FOREIGN KEY (home_team) REFERENCES nfl_teams(team_abbr) ON UPDATE CASCADE
-);
-
 -- One row per NFL player
 CREATE TABLE nfl_players (
   player_id     VARCHAR(12)  PRIMARY KEY,           -- nflverse gsis_id, e.g. '00-0033873'
   full_name     VARCHAR(100) NOT NULL,
   position      VARCHAR(5)   NULL,
   latest_team   VARCHAR(5)   NULL,
-  headshot_url  VARCHAR(255) NULL,
-  birth_date    DATE         NULL,
-  rookie_season SMALLINT     NULL,
-  last_season   SMALLINT     NULL,
+  last_season   SMALLINT     NULL,                  -- newest season they played (for sorting searches)
   INDEX idx_player_name (full_name),
   INDEX idx_player_pos (position)
 );
 
--- One row per player per game: their stats and fantasy points that week
+-- One row per player per game: their fantasy points that week
 CREATE TABLE player_week_stats (
-  player_id         VARCHAR(12)  NOT NULL,
-  season            SMALLINT     NOT NULL,
-  week              TINYINT      NOT NULL,
-  season_type       ENUM('REG','POST') NOT NULL,    -- regular season or playoffs
-  team              VARCHAR(5)   NULL,
-  opponent_team     VARCHAR(5)   NULL,
-  completions       SMALLINT NULL,
-  attempts          SMALLINT NULL,
-  passing_yards     SMALLINT NULL,
-  passing_tds       TINYINT  NULL,
-  passing_interceptions TINYINT NULL,
-  carries           SMALLINT NULL,
-  rushing_yards     SMALLINT NULL,
-  rushing_tds       TINYINT  NULL,
-  targets           SMALLINT NULL,
-  receptions        SMALLINT NULL,
-  receiving_yards   SMALLINT NULL,
-  receiving_tds     TINYINT  NULL,
-  fumbles_lost      TINYINT  NULL,
-  fg_made           TINYINT  NULL,
-  fg_att            TINYINT  NULL,
-  pat_made          TINYINT  NULL,
+  player_id          VARCHAR(12)  NOT NULL,
+  season             SMALLINT     NOT NULL,
+  week               TINYINT      NOT NULL,
+  season_type        ENUM('REG','POST') NOT NULL,   -- regular season or playoffs
+  team               VARCHAR(5)   NULL,             -- NFL team they played for that week
+  fg_made            TINYINT  NULL,                 -- kickers: nflverse doesn't score kicking, so the
+  pat_made           TINYINT  NULL,                 --   site scores it (3 per field goal, 1 per extra point)
   fantasy_points     DECIMAL(6,2) NULL,             -- standard scoring
   fantasy_points_ppr DECIMAL(6,2) NULL,             -- full PPR (1 point per catch); half PPR is the average of the two
   PRIMARY KEY (player_id, season, week, season_type),
   INDEX idx_stats_season_week (season, week),
   CONSTRAINT fk_stats_player FOREIGN KEY (player_id) REFERENCES nfl_players(player_id)
-);
-
--- One row per player per week: how many fantasy points a typical player would score with the
--- same opportunities (targets, carries, field position). From nflverse's ffopportunity model.
-CREATE TABLE player_week_expected (
-  player_id              VARCHAR(12)  NOT NULL,
-  season                 SMALLINT     NOT NULL,
-  week                   TINYINT      NOT NULL,
-  team                   VARCHAR(5)   NULL,
-  expected_points        DECIMAL(7,3) NULL,
-  actual_points_model    DECIMAL(7,3) NULL,         -- actual points, scored the same way as the model
-  points_diff            DECIMAL(7,3) NULL,         -- actual - expected
-  pass_points_exp        DECIMAL(7,3) NULL,
-  rush_points_exp        DECIMAL(7,3) NULL,
-  rec_points_exp         DECIMAL(7,3) NULL,
-  PRIMARY KEY (player_id, season, week),
-  CONSTRAINT fk_exp_player FOREIGN KEY (player_id) REFERENCES nfl_players(player_id)
 );
 
 -- Links each fantasy platform's player ids to our player_id (loaded by data/load_playerids.py).
@@ -188,8 +123,6 @@ CREATE TABLE roster_entries (
   roster_entry_id INT AUTO_INCREMENT PRIMARY KEY,
   team_id         INT         NOT NULL,
   player_id       VARCHAR(12) NOT NULL,
-  draft_round     TINYINT     NULL,                 -- NULL if the player wasn't drafted (picked up later)
-  draft_pick      SMALLINT    NULL,
   CONSTRAINT fk_roster_team   FOREIGN KEY (team_id)   REFERENCES fantasy_teams(team_id) ON DELETE CASCADE,
   CONSTRAINT fk_roster_player FOREIGN KEY (player_id) REFERENCES nfl_players(player_id),
   CONSTRAINT uq_roster UNIQUE (team_id, player_id)  -- a player can only be on a team once
@@ -241,8 +174,6 @@ CREATE TABLE yahoo_tokens (
   access_token   TEXT         NOT NULL,             -- works for one hour
   refresh_token  VARCHAR(512) NOT NULL,             -- trades for a new access token
   expires_at     DATETIME     NOT NULL,
-  yahoo_guid     VARCHAR(64)  NULL,
-  updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_yahoo_tokens_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
 
@@ -252,6 +183,5 @@ CREATE TABLE espn_credentials (
   user_id     INT          NOT NULL PRIMARY KEY,
   espn_s2     TEXT         NOT NULL,
   swid        VARCHAR(64)  NOT NULL,
-  updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_espn_credentials_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );

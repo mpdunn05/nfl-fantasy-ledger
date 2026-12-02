@@ -1,8 +1,8 @@
 """
 Load nflverse CSVs into the team database (awrobel).
 
-Fills the tables nfl_teams, nfl_games, nfl_players and player_week_stats
-(they are created by schema.sql).
+Fills the tables nfl_players and player_week_stats (created by schema.sql)
+from players.csv and player_week_stats.csv (made by export_nfl.py).
 
 Run from the data folder, with the nflenv environment active:
     pip install pymysql              (first time only)
@@ -51,35 +51,8 @@ def read(name):
 
 def build_rows():
     print("Reading CSVs...")
-    teams_csv = read("teams.csv")
-    games_csv = read("games.csv")
     players_csv = read("players.csv")
     weekly_csv = read("player_week_stats.csv")
-
-    # ---- nfl_teams: official list + any older abbreviations used in games/stats (OAK, SD, STL...)
-    teams = {
-        t["team_abbr"]: (t["team_abbr"], val(t["team_name"], 50), val(t["team_nick"], 30),
-                         val(t["team_conf"], 5), val(t["team_division"], 20),
-                         val(t["team_color"], 10), val(t["team_logo_espn"], 255))
-        for t in teams_csv
-    }
-    used = {g["away_team"] for g in games_csv} | {g["home_team"] for g in games_csv}
-    for w in weekly_csv:
-        used.add(w.get("team") or w.get("recent_team") or "")
-        used.add(w.get("opponent_team") or "")
-    for abbr in used:
-        abbr = val(abbr, 5)
-        if abbr and abbr not in teams:
-            teams[abbr] = (abbr, abbr, None, None, None, None, None)
-
-    # ---- nfl_games
-    games = [
-        (g["game_id"], num(g["season"]), val(g["game_type"], 5), num(g["week"]),
-         val(g["gameday"]), val(g["away_team"], 5), val(g["home_team"], 5),
-         num(g["away_score"]), num(g["home_score"]), num(g["overtime"]),
-         val(g["stadium"], 80), val(g["roof"], 15), val(g["surface"], 20))
-        for g in games_csv
-    ]
 
     # ---- nfl_players: full list, plus anyone who only shows up in weekly stats
     players = {}
@@ -88,25 +61,16 @@ def build_rows():
         if not pid:
             continue
         players[pid] = (pid, val(p["display_name"], 100) or pid, val(p["position"], 5),
-                        val(p["latest_team"], 5), val(p["headshot"], 255),
-                        val(p["birth_date"]), num(p["rookie_season"]), num(p["last_season"]))
+                        val(p["latest_team"], 5), num(p["last_season"]))
     for w in weekly_csv:
         pid = val(w["player_id"])
         if pid and pid not in players:
             players[pid] = (pid, val(w.get("player_display_name"), 100) or pid,
                             val(w.get("position"), 5),
-                            val(w.get("team") or w.get("recent_team"), 5),
-                            val(w.get("headshot_url"), 255), None, None, None)
+                            val(w.get("team") or w.get("recent_team"), 5), None)
 
-    # ---- player_week_stats
-    def fumbles_lost(w):
-        if w.get("fumbles_lost_total") not in (None, ""):
-            return num(w["fumbles_lost_total"])
-        parts = [num(w.get(k)) for k in
-                 ("sack_fumbles_lost", "rushing_fumbles_lost", "receiving_fumbles_lost")]
-        parts = [x for x in parts if x is not None]
-        return sum(parts) if parts else None
-
+    # ---- player_week_stats: each player's fantasy points every game (plus kicking, which
+    # nflverse doesn't score, so the site scores kickers from field goals and extra points)
     weekly = []
     for w in weekly_csv:
         pid = val(w["player_id"])
@@ -115,35 +79,20 @@ def build_rows():
             continue
         weekly.append((
             pid, num(w["season"]), num(w["week"]), stype,
-            val(w.get("team") or w.get("recent_team"), 5), val(w.get("opponent_team"), 5),
-            num(w.get("completions")), num(w.get("attempts")), num(w.get("passing_yards")),
-            num(w.get("passing_tds")), num(w.get("passing_interceptions")),
-            num(w.get("carries")), num(w.get("rushing_yards")), num(w.get("rushing_tds")),
-            num(w.get("targets")), num(w.get("receptions")), num(w.get("receiving_yards")),
-            num(w.get("receiving_tds")), fumbles_lost(w),
-            num(w.get("fg_made")), num(w.get("fg_att")), num(w.get("pat_made")),
+            val(w.get("team") or w.get("recent_team"), 5),
+            num(w.get("fg_made")), num(w.get("pat_made")),
             num(w.get("fantasy_points"), float), num(w.get("fantasy_points_ppr"), float),
         ))
 
     return {
-        "nfl_teams": (["team_abbr", "team_name", "team_nick", "conference", "division",
-                       "primary_color", "logo_url"], list(teams.values())),
-        "nfl_players": (["player_id", "full_name", "position", "latest_team", "headshot_url",
-                         "birth_date", "rookie_season", "last_season"], list(players.values())),
-        "nfl_games": (["game_id", "season", "game_type", "week", "gameday", "away_team",
-                       "home_team", "away_score", "home_score", "overtime", "stadium",
-                       "roof", "surface"], games),
+        "nfl_players": (["player_id", "full_name", "position", "latest_team", "last_season"],
+                        list(players.values())),
         "player_week_stats": (["player_id", "season", "week", "season_type", "team",
-                               "opponent_team", "completions", "attempts", "passing_yards",
-                               "passing_tds", "passing_interceptions", "carries",
-                               "rushing_yards", "rushing_tds", "targets", "receptions",
-                               "receiving_yards", "receiving_tds", "fumbles_lost", "fg_made",
-                               "fg_att", "pat_made", "fantasy_points",
-                               "fantasy_points_ppr"], weekly),
+                               "fg_made", "pat_made", "fantasy_points", "fantasy_points_ppr"], weekly),
     }
 
 
-ORDER = ["nfl_teams", "nfl_players", "nfl_games", "player_week_stats"]
+ORDER = ["nfl_players", "player_week_stats"]   # players first: stats point at them
 
 
 def main():
@@ -166,9 +115,9 @@ def main():
     for t in ORDER:
         cols, rows = data[t]
         # "Upsert": insert new rows; a row whose key already exists gets its columns updated.
-        # For nfl_teams the finished SQL looks like:
-        #   INSERT INTO nfl_teams (team_abbr, team_name, ...) VALUES (%s, %s, ...)
-        #   ON DUPLICATE KEY UPDATE team_abbr=VALUES(team_abbr), team_name=VALUES(team_name), ...
+        # For nfl_players the finished SQL looks like:
+        #   INSERT INTO nfl_players (player_id, full_name, ...) VALUES (%s, %s, ...)
+        #   ON DUPLICATE KEY UPDATE player_id=VALUES(player_id), full_name=VALUES(full_name), ...
         sql = "INSERT INTO {} ({}) VALUES ({}) ON DUPLICATE KEY UPDATE {}".format(
             t, ", ".join(cols), ", ".join(["%s"] * len(cols)),
             ", ".join("{0}=VALUES({0})".format(c) for c in cols))

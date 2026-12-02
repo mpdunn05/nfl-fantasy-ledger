@@ -241,7 +241,7 @@ def parse_league(data, league_id, season):
     Turn ESPN's JSON into:
       {"league_id", "season", "league_name", "scoring_format",
        "teams": [{"team_id", "name", "abbrev", "owners",
-                  "players": [{"ext_id", "name", "position", "draft_round", "draft_pick"}],
+                  "players": [{"ext_id", "name", "position"}],
                   "draft":   [{"team_id", "ext_id", "name", "position", "overall", "round",
                                "round_pick", "bid", "keeper"}]}],
        "draft": [every pick in the league, same dicts as above]}
@@ -261,14 +261,12 @@ def parse_league(data, league_id, season):
             if pid is not None:
                 league_players[int(pid)] = (pl.get("fullName"), POSITIONS.get(pl.get("defaultPositionId"), ""))
 
-    picks = {}        # (team_id, espn player id) -> (round, overall pick)
     team_drafts = {}  # team_id -> [pick dicts]
     for p in ((data.get("draftDetail") or {}).get("picks") or []):
         pid, overall = p.get("playerId"), p.get("overallPickNumber")
         if pid is None or overall is None or int(pid) == -1:
             continue
         pid = int(pid)
-        picks[(p.get("teamId"), pid)] = (p.get("roundId"), overall)
         name, pos = league_players.get(pid, (None, ""))
         if pid < 0 and not name:            # team defense, e.g. -16003 = Chicago
             abbr = PRO_TEAMS.get(-16000 - pid)
@@ -296,13 +294,10 @@ def parse_league(data, league_id, season):
             pid = e.get("playerId") or pl.get("id")
             if pid is None:
                 continue
-            rnd, pick = picks.get((t.get("id"), pid), (None, None))
             players.append({
                 "ext_id": str(pid),
                 "name": pl.get("fullName") or "Player {}".format(pid),
                 "position": POSITIONS.get(pl.get("defaultPositionId"), ""),
-                "draft_round": rnd,
-                "draft_pick": pick,
             })
         teams.append({
             "team_id": str(t.get("id")),

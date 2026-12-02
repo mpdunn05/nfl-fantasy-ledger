@@ -193,17 +193,13 @@ def fetch_league(league_id, season=None):
                        [owner] + [users.get(c) or {} for c in (r.get("co_owners") or [])] if u.get("display_name")]
         name = ((owner.get("metadata") or {}).get("team_name") or owner.get("display_name")
                 or "Team {}".format(rid))
-        draft_by_player = {d["ext_id"]: d for d in drafts.get(rid, [])}
         players = []
         for pid in r.get("players") or []:
             pid = str(pid)
             nm, pos = draft_names.get(pid, (None, ""))
             if not pid.isdigit():                       # team defenses use the team code, e.g. "CHI"
                 nm, pos = "{} D/ST".format(pid), "D/ST"
-            d = draft_by_player.get(pid)
-            players.append({"ext_id": pid, "name": nm, "position": pos,
-                            "draft_round": d["round"] if d else None,
-                            "draft_pick": d["overall"] if d else None})
+            players.append({"ext_id": pid, "name": nm, "position": pos})
         s = r.get("settings") or {}
         teams.append({
             "team_id": str(rid),

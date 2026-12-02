@@ -110,7 +110,6 @@ def _token_request(fields):
         "access_token": data["access_token"],
         "refresh_token": data.get("refresh_token") or fields.get("refresh_token"),
         "expires_at": datetime.datetime.utcnow() + datetime.timedelta(seconds=int(data.get("expires_in") or 3600)),
-        "yahoo_guid": data.get("xoauth_yahoo_guid"),
     }
 
 
@@ -342,7 +341,6 @@ def fetch_league(token, league_key):
     teams = []
     for t in roster_teams:
         tkey = _text(t, "team_key")
-        by_player = {d["ext_id"]: d for d in drafts.get(tkey, [])}
         rec = standings.get(tkey, {})
         teams.append({
             "team_id": team_number(tkey),
@@ -351,9 +349,7 @@ def fetch_league(token, league_key):
             "owners": ", ".join(m.text.strip() for m in t.findall("managers/manager/nickname")
                                 if m.text and m.text.strip() != "--hidden--"),
             "mine": _text(t, "is_owned_by_current_login") == "1",
-            "players": [{"ext_id": p["ext_id"], "name": p["name"], "position": p["position"],
-                         "draft_round": by_player[p["ext_id"]]["round"] if p["ext_id"] in by_player else None,
-                         "draft_pick": by_player[p["ext_id"]]["overall"] if p["ext_id"] in by_player else None}
+            "players": [{"ext_id": p["ext_id"], "name": p["name"], "position": p["position"]}
                         for p in team_players.get(tkey, [])],
             "draft": sorted(drafts.get(tkey, []), key=lambda d: d["overall"]),
             "record": {k: rec.get(k) for k in ("wins", "losses", "ties", "points_for", "points_against")},
